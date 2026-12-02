@@ -1,0 +1,76 @@
+id: 03_c3_4_api_contract
+generator_role: architect
+reviewer_role: reviewer
+option_key: c3_api_contract
+diagram_type: none
+analyzers: ["c3_api_contract"]
+context_slice: api_contract
+
+run_if:
+  source: output/specs/02_c2/spec.yaml
+  exists_container_type: ["Backend"]
+
+inputs:
+  - path: output/specs/03_c3/backend/*/spec.yaml
+    purpose: "Backend C3 のコンポーネント ID・責務・依存方向・例外方針（必須照合元）"
+  - path: output/specs/03_c3/data_models/spec.yaml
+    purpose: "確定済みの共通論理型・DTO 定義・generated_by（入出力スキーマの参照元）"
+  - path: output/specs/03_c3/database/*/spec.yaml
+    purpose: "DB C3 のアクセスパターン・削除/エラー方針の照合用"
+    optional: true
+  - path: input/req.yaml
+    purpose: "原本の機能要件・受け入れ基準（HTTPメソッド・ステータスコードの根拠）"
+
+outputs:
+  yaml: output/specs/03_c3/api_contract/spec.yaml
+
+instruction: |
+  入力一覧（input_files）を読み込み、Backend C3 仕様および data_models 仕様と完全に整合する API エンドポイント契約、共通エラーレスポンス形式、およびコンポーネント操作一覧を YAML のみで作成してください。
+
+  守るべきルール:
+  - **Backend C3 との一致:** `handler_component` および `component_interfaces` には Backend C3（`backend/*/spec.yaml`）に定義された全コンポーネント（ルーター・サービス・リポジトリ・DB接続マネージャ・例外ハンドラ等）を漏れなく含めること。`component_ref`・責務・依存方向を一致させ、`role` には Backend C3 で確定した日本語のオブジェクト名（名詞）を英語に訳さずそのまま記載すること。
+  - **要件の網羅とスコープ順守:** `req.yaml` の全機能要件と受け入れ基準（HTTP メソッド、正常時ステータスコード 201/200/204、異常時 404 等）を漏れなくエンドポイントへ対応させること。`out_of_scope` のエンドポイントや認証パラメータは追加しないこと。
+  - **パスとパラメータ形式:** `base_path` は空文字 `""` にせず必ず `"/api/v1"` や `"/"` などの非空プレフィックスとし、`endpoints[].path` には後ろに連結するパス（例: `"/memos"`, `"/memos/{id}"`）を書いて結合時のパス重複（`"/memos/memos"` 等）を防ぐこと。`path_params`・`query_params` はパラメータ名の文字列配列（例: `["id"]`）とし、無い場合は空配列 `[]` にすること。
+  - **DTO と共通論理型:** `request_dto`・`response_dto` には `data_models` の `dtos` に定義されたモデル名（一覧は `list[モデル名]`）、ボディ無しは `"none"` を指定すること。`error_response_format.fields[].canonical_type` は `data_models` の許可済み共通論理型（`string` / `text` / `integer` / `boolean` 等）のみとし、`object` 等の未許可型は使わないこと。
+  - **C3 における操作定義の粒度:** `component_interfaces[].operations` では、各コンポーネントが担当する操作名（`name`）・送出例外（`raises`）・具体的な処理仕様（`behavior`）のみを定義すること。言語固有の引数型（`inputs`）や戻り値型（`output`）は C4 詳細設計（`04_c4_2_module_spec`）で確定させるため、ここには記載しないこと。
+  - **例外送出（`raises`）の責務統一:** 404 等の業務エラー（例: `NotFoundError`）の送出担当は、Backend C3 および `database` C3 の `deletion_strategy` と矛盾しないように統一すること（「DB層ではエラーを返さずアプリ層で判定」とある場合はサービス層のみが送出し、リポジトリの `raises` には入れないこと）。実際に例外を送出または再送出するリポジトリ・サービス等の `raises` に例外クラス名を一貫して明記し、グローバル例外ハンドラ（`CMP_05` 等）へ委譲するルーター（`CMP_01` 等）の `raises` は空配列 `[]` とすること。
+  - **操作の振る舞い（`behavior`）:** `component_interfaces[].operations` の全要素に、その操作単体で C4 詳細設計・実装が完結する具体的な振る舞い（入力DTOからのモデル生成・採番・UTC 日時付与・ソート順・ID 指定での削除や検索・削除対象 0 件時の例外送出条件等）を 1〜2 文の日本語で明記すること。
+  - **命名規約:** `component_interfaces[].operations[].name`・DTO 名・例外名・パラメータ名は、`slice://naming_conventions/*` に記載された対象言語の命名規約に厳密に従うこと（カスタム例外名は必ず末尾を `Error` にすること）。
+
+template: |
+  level: "C3_API_CONTRACT"
+  base_path: ""
+  error_response_format:
+    fields:
+      - name: ""
+        canonical_type: ""
+        description: ""
+  endpoints:
+    - id: "API_01"
+      requirement_ref: "FR-01"
+      method: ""
+      path: ""
+      summary: ""
+      handler_component: "CMP_01"
+      path_params: []
+      query_params: []
+      request_dto: ""
+      success_status: 200
+      response_dto: ""
+      error_responses:
+        - status: 422
+          condition: ""
+  component_interfaces:
+    - component_ref: "CMP_02"
+      role: ""
+      operations:
+        - name: ""
+          raises: []
+          behavior: ""
+
+review_criteria:
+  - Backend C3 仕様（backend/*/spec.yaml）の全コンポーネント（CMP_01〜等）が component_interfaces に網羅され、ID・日本語の role 名・責務・依存方向と矛盾がないこと
+  - req.yaml の全機能要件と受け入れ基準（HTTPメソッド、201/200/204/404 等）が漏れなく反映され、base_path が非空で endpoints[].path との結合時にパス重複が起きず、out_of_scope の項目も含まれないこと
+  - request_dto / response_dto が data_models の dtos 名（または "none"）と一致し、error_response_format の canonical_type も許可済み共通論理型に収まっていること
+  - 404 等の業務エラーに対応する例外クラス名が、Backend C3 および database C3 の deletion_strategy に従って送出・再送出元のリポジトリやサービスの raises に一貫して定義されていること（グローバル例外ハンドラへ委譲するルーターの raises は空配列 [] で正常とする）
+  - component_interfaces[].operations[].name・DTO 名・例外名・パラメータ名が slice://naming_conventions/* の命名規約に従っており、全操作に C4 詳細設計が単体で完結できる具体的な behavior が記載されていること

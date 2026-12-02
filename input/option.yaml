@@ -1,0 +1,19 @@
+# 図の出力制御（false にすると全工程で図の生成・検証・保存をスキップし YAML のみ出力する）
+diagrams:
+  enabled: true
+
+# 補足成果物の実行制御（auto / always / skip）
+deliverables:
+  c2_dynamic: auto          # auto: DB以外の実行コンテナ＋外部システムが2つ以上で実行
+  c3_data_models: always    # C3 静的データ規格（共通論理型・DTO・物理スキーマ）
+  c3_api_contract: always     # auto: Backend コンテナが存在する場合に実行
+  c3_dynamic: always        # C3 コンポーネント間動的フロー
+  c3_wireframe: always        # auto: Frontend コンテナが存在する場合に実行
+
+# 設計方針プリセット（use_policies: true のステージへ自動注入される）
+policies:
+  sqlite_migration: simple_ddl   # simple_ddl（起動時 CREATE TABLE IF NOT EXISTS） / alembic
+
+# 出力プロジェクト名 (デフォルト: "dist/project")
+output:
+  dist_dir: "output/dist/memo-api"

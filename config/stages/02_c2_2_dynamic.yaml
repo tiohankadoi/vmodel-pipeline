@@ -1,0 +1,50 @@
+id: 02_c2_2_dynamic
+generator_role: architect
+reviewer_role: reviewer
+option_key: c2_dynamic
+diagram_type: sequence
+
+run_if:
+  source: output/specs/02_c2/spec.yaml
+  min_active_nodes: 2
+  exclude_types: ["Database"]
+
+inputs:
+  - path: output/specs/02_c2/spec.yaml
+    purpose: "C2 静的コンテナ構成と関係一覧"
+  - path: input/req.yaml
+    purpose: "主要ユースケース（機能要件）の根拠"
+
+outputs:
+  yaml: output/specs/02_c2/dynamic/spec.yaml
+  diagram: output/specs/02_c2/dynamic/diagram.md
+
+instruction: |
+  入力一覧（input_files）を読み込み、C4モデル Level 2 の補足ビューである「コンテナ間動的フロー（主要ユースケースの処理順序）」を作成してください。
+
+  守るべきルール:
+  - 登場する参加者は C2 の actors・containers・external_systems に定義された ID のみに限定すること。
+  - 各機能要件（FR-01 等）に対応するコンテナ間の同期／非同期呼び出し順序、および代表的なエラー時の戻りを簡潔に記述すること。
+  - コンポーネント内部のクラス・メソッド呼び出しや具体的な SQL・JSON フィールド詳細（C3 以降の責務）は書かないこと。
+  - 図を出力する場合は Mermaid の `sequenceDiagram` で主要フローを表現すること。
+
+template: |
+  level: "C2_DYNAMIC"
+  system_ref: "SYS_MAIN"
+  flows:
+    - id: "FLOW_01"
+      requirement_ref: "FR-01"
+      name: ""
+      trigger: ""
+      steps:
+        - step: 1
+          from: "ACT_01"
+          to: "CNT_01"
+          protocol: ""
+          action: ""
+      error_paths: []
+
+review_criteria:
+  - 登場する参加者 ID が C2 の actors / containers / external_systems と完全に一致していること
+  - 要件の主要機能（正常系および代表的な異常系）のコンテナ間処理順序が矛盾なく整理されていること
+  - 内部コンポーネント名や SQL/コード詳細など C3 以降の細部が混入していないこと

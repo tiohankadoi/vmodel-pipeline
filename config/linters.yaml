@@ -1,0 +1,65 @@
+# Linter パッケージおよび静的チェックルール定義
+languages:
+  python:
+    naming_conventions:
+      language: "Python"
+      rules:
+        module_and_file: "snake_case（例: db_manager.py, memo_repository.py）"
+        class_and_dto_and_exception: "PascalCase（例: MemoRepository, CreateMemoRequest）。例外クラスは必ず末尾を Error にすること（例: NotFoundError）"
+        function_and_method_and_operation: "snake_case（例: get_connection, save_memo, delete_memo_by_id）"
+        variable_and_parameter: "snake_case（例: memo_id, created_at）"
+        constant: "UPPER_SNAKE_CASE（例: DEFAULT_DB_PATH, MAX_RETRY_COUNT）"
+      forbidden:
+        - "camelCase（getConnection や memoId 等）は一切使用禁止"
+        - "例外クラス名に Exception 接尾辞（NotFoundException 等）を使うこと（PEP8 / Ruff N818 違反のため必ず NotFoundError のように Error 接尾辞にする）"
+        - "Python 標準ライブラリ名（logging, json, sqlite3, types 等）と衝突するファイル名"
+
+    file_rules:
+      max_lines_per_file: 300
+      exclude_dirs:
+        - ".venv"
+        - "__pycache__"
+        - ".pytest_cache"
+        - ".mypy_cache"
+        - ".ruff_cache"
+
+    # dev_dependencies として自動インストール＆実行される Linter 群
+    linters:
+      ruff:
+        enabled: true
+        package: "ruff>=0.8.0,<1.0.0"
+        module: "ruff"
+        phases: ["stub", "test", "impl"]
+        auto_fix: false
+        fix_args:
+          - "check"
+          - "--select"
+          - "I,W,F401"
+          - "--fix"
+          - "--quiet"
+        check_args:
+          - "check"
+          - "--output-format"
+          - "concise"
+          - "--line-length"
+          - "120"
+          - "--select"
+          - "E,F,N,B"
+          - "--ignore"
+          - "E501,B008"
+        phase_ignore:
+          stub: ["F401"]
+          test: []
+          impl: []
+
+      mypy:
+        enabled: true
+        package: "mypy>=1.13.0,<2.0.0"
+        module: "mypy"
+        # スタブ時は raise NotImplementedError のみの関数が多いため本実装時のみ実行
+        phases: ["impl"]
+        auto_fix: false
+        check_args:
+          - "--ignore-missing-imports"
+          - "--no-error-summary"
+          - "--check-untyped-defs"

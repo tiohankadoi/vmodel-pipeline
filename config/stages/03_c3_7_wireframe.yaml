@@ -1,0 +1,71 @@
+id: 03_c3_7_wireframe
+generator_role: architect
+reviewer_role: reviewer
+option_key: c3_wireframe
+diagram_type: wireframe
+
+run_if:
+  source: output/specs/02_c2/spec.yaml
+  exists_container_type: ["Frontend"]
+
+for_each:
+  source: output/specs/02_c2/spec.yaml
+  items_key: containers
+  id_key: id
+  slug_key: slug
+  include:
+    type: ["Frontend"]
+
+inputs:
+  - path: output/specs/03_c3/frontend/*/spec.yaml
+    purpose: "Frontend C3 の画面（pages）・UI コンポーネント・状態管理方針"
+    optional: true
+  - path: output/specs/03_c3/api_contract/spec.yaml
+    purpose: "各画面操作が呼び出す API エンドポイント契約"
+    optional: true
+  - path: output/specs/03_c3/data_models/spec.yaml
+    purpose: "画面に表示・入力するデータ項目の型と制約"
+    optional: true
+  - path: input/req.yaml
+    purpose: "原本の画面要件・ユーザー操作・スコープ外の根拠"
+
+outputs:
+  yaml: output/specs/03_c3/wireframe/{item_slug}/spec.yaml
+  diagram: output/specs/03_c3/wireframe/{item_slug}/wireframe.md
+
+instruction: |
+  入力一覧（input_files）を読み込み、対象フロントエンドコンテナ（{item_id} / {item_slug}：target://{item_slug}）の画面ワイヤーフレームおよび UI 仕様を作成してください。
+
+  守るべきルール:
+  - Frontend C3 の `pages` に定義された全画面を `screens` へ漏れなく対応させ、各画面の主要 UI 要素（表示・入力・操作ボタン等）を定義すること。
+  - 各画面の UI 状態（`idle` / `loading` / `empty` / `error` など）ごとの表示振る舞いを `states` に明記すること。
+  - API を呼び出す画面は `api_mappings` に `{trigger, api_ref, on_success, on_error}` の形式で `api_contract` のエンドポイント ID と紐づけること（API 呼び出しが無い画面は `[]`）。
+  - 他画面への遷移がある場合は `transitions` に `{trigger, target_screen}` の形式で記述すること（単一画面の場合は `[]`）。
+  - `out_of_scope` に含まれる画面や UI 要素（認証フォーム・検索バー等）を追加しないこと。
+  - 図を出力する場合は、1 つの ` ```text ` コードブロック内に全画面の ASCII ワイヤーフレームを画面 ID・画面名付きで見やすく描画すること（HTML/CSS コードは書かないこと）。
+
+template: |
+  level: "C3_WIREFRAME"
+  container_ref: "{item_id}"
+  container_slug: "{item_slug}"
+  screens:
+    - id: "SCR_01"
+      page_ref: "PG_01"
+      name: ""
+      route: ""
+      layout_summary: ""
+      ui_elements:
+        - id: "UI_01"
+          type: ""
+          label: ""
+          binding_or_action: ""
+      states:
+        - state: "loading"
+          behavior: ""
+      api_mappings: []
+      transitions: []
+
+review_criteria:
+  - Frontend C3 の全画面（pages）が screens に漏れなく対応し、out_of_scope の画面・要素が混入していないこと
+  - 各画面の UI 要素・状態（loading / empty / error 等）・API 呼び出し対応が data_models および api_contract と矛盾していないこと
+  - text コードブロックの ASCII ワイヤーフレームが YAML の screens / ui_elements と一致し、実装コード（HTML/CSS 等）が混入していないこと

@@ -1,0 +1,70 @@
+id: 05_test_1_plan
+generator_role: architect
+reviewer_role: reviewer
+diagram_type: none
+analyzers: ["test_plan"]
+context_slice: test_plan
+
+for_each:
+  source: output/specs/04_c4/stubs/manifest.yaml
+  items_key: containers
+  id_key: container_slug
+  slug_key: container_slug
+
+inputs: []
+
+outputs:
+  yaml: output/specs/05_test/{container_slug}/plan/spec.yaml
+
+instruction: |
+  入力一覧（input_files）の要件・API契約・データモデル・file_map・生成済みスタブ実コードを読み込み、
+  対象コンテナ（`{container_slug}`）の「単体テスト＋API結合テスト計画」を YAML のみで作成してください。
+
+  守るべきルール:
+  - `conftest_contract` では、スタブ実コード（`db_manager.py`, `config.py`, `infra_init.py`, `main.py` 等）の実際の import 関係と定義済みシンボルに合わせて、テストごとに一時 SQLite DB（`tmp_path`）へ切り替える具体的な方針を確定させること。
+    - 標準ライブラリ `sqlite3` を使用する場合、一時 DB パスは `sqlite:///` プレフィックスを付けない純粋なファイルパス文字列（例: `str(tmp_path / "test_memos.db")`）とし、フィクスチャ名は `temp_db_path` とすること。
+    - `monkeypatch` の差し替え対象は、DB 接続を行うモジュール（`db_manager` 等）が**実際に参照している定数・関数のみ**を指定すること（`db_manager` が `config` を import していない場合は `config` ではなく `db_manager` 自身のパス定数を差し替えること）。
+    - スタブ実コードに接続キャッシュ用のグローバル変数や属性が存在しない場合は、存在しない属性名（`_conn`, `_connection` 等）のリセット手順を書かないこと。
+    - 結合テスト用の `client` フィクスチャ（`fastapi.testclient.TestClient`）と、単体テスト用の `temp_db_path` フィクスチャの名称と責務を確定させること。
+  - `unit_test_targets` には、`file_map` に実在する `slug` から単体テスト対象を選定すること。
+    - 対象: データモデル（`schemas`）、例外（`exceptions`）、設定（`config`）、DB初期化/接続（`db_manager` / `infra_init` 等）、リポジトリ（`repository`）、サービス（`service`）、例外ハンドラ（`exception_handler`）。
+    - `entrypoint`（`main`）および `router` は API 結合テスト（`test_api.py`）で検証するため、原則 `unit_test_targets` に含めないこと。
+    - 各要素に必ず `container_slug: "{container_slug}"` を含めること。
+    - `mock_policy` には、下位依存を実物（一時DB）で動かすか `monkeypatch` で差し替えるかを明記すること（例: `repository` は一時 SQLite DB で実 SQL 検証、`service` は `repository` の関数を `monkeypatch` でモック化）。
+  - `integration_test_cases` には、`req.yaml` の全機能要件（`FR-01`〜）および `api_contract` の正常系・異常系（201 / 200 / 204 / 404 / 422 等）を漏れなく網羅すること。
+  - テストケース名（`test_cases[].name` / `integration_test_cases[].name`）はすべて `test_` 始まりの `snake_case` にすること。
+
+template: |
+  level: "C4_TEST_PLAN"
+  container_slug: "{container_slug}"
+  conftest_contract:
+    db_isolation_strategy: ""
+    fixtures:
+      - name: "temp_db_path"
+        scope: "function"
+        purpose: ""
+      - name: "client"
+        scope: "function"
+        purpose: ""
+  unit_test_targets:
+    - container_slug: "{container_slug}"
+      slug: ""
+      module_path: ""
+      mock_policy: ""
+      test_cases:
+        - name: "test_example"
+          scenario: ""
+          expected: ""
+  integration_test_cases:
+    - name: "test_example_api"
+      requirement_ref: "FR-01"
+      endpoint: "POST /api/v1/memos"
+      scenario: ""
+      expected_status: 201
+      expected_check: ""
+
+review_criteria:
+  - conftest_contract がスタブ実コードの実際の import 関係・定数名・関数名と一致し、存在しない属性名や sqlite3 非互換の URL 形式を含まずにテスト間の SQLite 状態隔離ができていること
+  - unit_test_targets の全 slug が file_map に実在し、ロジック・DB・スキーマ・例外ハンドラの正常系と異常系が網羅されていること
+  - req.yaml の全機能要件と api_contract の主要ステータスコード（201/200/204/404/422等）が integration_test_cases に漏れなく対応していること
+  - テストケース名がすべて test_ 始まりの snake_case になっていること

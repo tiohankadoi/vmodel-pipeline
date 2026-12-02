@@ -1,0 +1,92 @@
+id: 03_c3_5_frontend
+generator_role: architect
+reviewer_role: reviewer
+
+for_each:
+  source: output/specs/02_c2/spec.yaml
+  items_key: containers
+  id_key: id
+  include:
+    type: ["Frontend"]
+
+inputs:
+  - path: output/specs/02_c2/spec.yaml
+    purpose: "前工程（C2）の全体コンテナ構成・通信方式・c3_handoff"
+  - path: output/specs/03_c3/backend/*/spec.yaml
+    purpose: "確定済みのバックエンド構成（連携対象コンテナ・提供責務との整合用）"
+    optional: true
+  - path: input/req.yaml
+    purpose: "原本の要件定義（画面要件・操作フロー・制約・スコープ外の根拠）"
+  - path: output/specs/03_c3/data_models/spec.yaml
+    purpose: "画面に表示・入力する確定済みのドメインモデルおよび DTO 定義"
+    optional: true
+  - path: output/specs/03_c3/api_contract/spec.yaml
+    purpose: "フロントエンドから呼び出す確定済みの API エンドポイント契約"
+    optional: true
+
+outputs:
+  yaml: output/specs/03_c3/frontend/{item_slug}/spec.yaml
+  diagram: output/specs/03_c3/frontend/{item_slug}/diagram.md
+
+instruction: |
+  入力一覧（input_files）に含まれる全ファイルを読み込み、対象フロントエンドコンテナ（{item_id}：target://{item_slug}）内部の C4モデル Level 3（Component）仕様を作成してください。
+
+  守るべきルール:
+  - 内部コンポーネント設計の対象は「{item_id}」のみに限定すること。ユーザー（アクター）や Backend コンテナは外部との接続先としてのみ参照すること。
+  - 単一責任の原則およびファイル規模制約を意識し、画面（Page/View）、共通UIコンポーネント、状態管理（Store/Composable）、APIクライアント、ルーティング/レイアウト等の適切な粒度に分割すること。
+  - pages に各画面の責務と主要ユーザー操作を整理し、state_management にクライアント状態（UI状態・キャッシュ・エラー/ローディング状態）の管理方針を明記すること。
+  - 以下の C3.5 / L4 の詳細は書かないこと：
+    - 具体的なコンポーネント実装コード（HTML/CSS/JSX/Vueテンプレート等）
+    - 厳密なAPIエンドポイントURL・リクエスト/レスポンスJSONフィールド定義・詳細なCSS設計
+  - Mermaid 図（graph TD）では、`subgraph {item_id}["コンテナ名"] ... end` で対象コンテナ境界を囲み、内部コンポーネント間の依存と、外側のユーザーおよび Backend コンテナとの接続線を描画すること。
+  - c3_5_handoff.decisions_required には C3 で解決済みの事項を転記せず、次工程 C3.5 で新たに確定すべき事項（画面遷移仕様・各画面の入力バリデーション契約・API呼び出しマッピング・E2E/UIテスト契約等）のみを書くこと。
+
+template: |
+  level: "C3"
+  container_type: "Frontend"
+  container_ref: "{item_id}"
+  container_name: ""
+  pages:
+    - id: "PG_01"
+      name: ""
+      responsibility: ""
+      user_actions:
+        - ""
+  components:
+    - id: "FCMP_01"
+      name: ""
+      category: ""
+      responsibility: ""
+  state_management:
+    approach: ""
+    client_states:
+      - ""
+    error_and_loading_policy: ""
+  dependencies:
+    - from: "FCMP_01"
+      to: "FCMP_02"
+      description: ""
+  external_interactions:
+    - component_id: "FCMP_01"
+      external_ref: ""
+      direction: ""
+      description: ""
+  design_decisions:
+    - topic: ""
+      decision: ""
+      rationale: ""
+  c3_5_handoff:
+    design_focus: ""
+    relevant_constraints:
+      - ""
+    decisions_required:
+      - ""
+    c3_5_done_criteria:
+      - ""
+
+review_criteria:
+  - 設計対象が {item_id} の内部コンポーネントに限定されており、Backend や DB の内部設計が混入していないこと
+  - 要件の画面操作・ユーザーフローが pages / components / state_management に漏れなく整理され、循環依存がないこと
+  - 実装コード（HTML/CSS/TSX/Vue等）や具体的なAPIエンドポイントURL・JSONフィールド仕様など C3.5 / L4 の細部が混入していないこと
+  - Mermaid（graph TD）が `subgraph` で対象コンテナを囲んでおり、ノードと依存線が YAML の内容と一致していること
+  - c3_5_handoff.decisions_required に C3 で決定済みの事項が重複転記されておらず、C3.5 で確定すべき画面・API連携・テスト契約のみが記載されていること

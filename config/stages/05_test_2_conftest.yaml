@@ -1,0 +1,43 @@
+id: 05_test_2_conftest
+generator_role: architect
+reviewer_role: reviewer
+output_format: python
+diagram_type: none
+analyzers: ["test_conftest"]
+context_slice: test_conftest
+
+for_each:
+  source: output/specs/04_c4/stubs/manifest.yaml
+  items_key: containers
+  id_key: container_slug
+  slug_key: container_slug
+
+inputs: []
+
+outputs:
+  status_dir: output/specs/05_test/{container_slug}/conftest
+  code: "{dist_dir}/{container_slug}/tests/conftest.py"
+
+instruction: |
+  入力一覧（input_files）のテスト計画（`conftest_contract`）と生成済みスタブ実コードに従い、
+  `tests/conftest.py` を完全な Python コードとして作成してください。
+
+  守るべきルール:
+  - `conftest_contract.fixtures` に定義されたすべてのフィクスチャ名・スコープ・責務を厳密に実装すること。
+  - import するモジュール名・クラス名・関数名・定数名は、必ず `stub://...` の実コードに存在する名前のみを使うこと（存在しない名前や `_conn` 等の未定義キャッシュ属性を捏造しないこと）。
+  - SQLite の一時 DB には `pytest` 標準の `tmp_path` フィクスチャと `monkeypatch` を使い、標準 `sqlite3` でそのまま開けるファイルパス文字列（`str(tmp_path / "test_memos.db")`、`sqlite:///` プレフィックス無し）を使うこと。
+  - `monkeypatch.setattr` の呼び出し形式を厳守すること：
+    - 3 引数で呼ぶ場合は第 1 引数に**インポート済みのモジュールまたはオブジェクト本体**を渡すこと（例: `monkeypatch.setattr(db_manager, "DEFAULT_DB_PATH", str(db_file))`）。
+    - 文字列パスで指定する場合は必ず **2 引数** にすること（例: `monkeypatch.setattr("app.db_manager.DEFAULT_DB_PATH", str(db_file))`）。
+    - 第 1 引数にモジュール名の文字列を渡す 3 引数呼び出し（例: `monkeypatch.setattr("app.config", "get_settings", ...)`）は実行時エラーになるため厳禁。
+  - `client` フィクスチャは必ず `temp_db_path` フィクスチャを引数に受け取り（または内部で一時 DB への `monkeypatch` を適用し）、`from fastapi.testclient import TestClient` を使って一時 DB 環境下で `create_app()` を生成し `with TestClient(app) as client: yield client` で返すこと（モジュールトップレベルで `create_app()` を実行しないこと）。
+  - スタブに接続キャッシュ属性が存在しない場合はリセット処理を書かないこと（また Ruff B009 違反になるため定数文字列での `getattr` / `hasattr` は使用禁止）。
+  - Python 標準ライブラリ・`pytest`・`fastapi.testclient`・対象コンテナの `app.*` 以外の外部ライブラリは使わないこと。
+  - コード内で実際に参照するシンボルだけを import し、未使用 import（`sqlite3` 等）を残さないこと（300 行以内、Ruff E/F/N/B 準拠、`snake_case` 厳守）。
+  - コード内のコメント（`# ...`）・docstring・例外やアサーションのメッセージはすべて日本語で記述すること（英語の定型コメントは禁止）。
+
+review_criteria:
+  - conftest_contract で確定したすべてのフィクスチャが実装され、名前・用途が一致していること
+  - tmp_path と monkeypatch（正しい引数形式）によりテストごとの一時 SQLite DB 隔離が行われ、client フィクスチャでも必ず一時 DB への差し替え（temp_db_path の引数受け取り等）が有効になった状態で create_app() が実行されること
+  - 参照している app.* のモジュール・クラス・関数・定数がすべてスタブ実コードに実在し、未定義属性の参照や未使用 import がないこと
+  - トップレベルで create_app() 等の未実装関数を実行せず、フィクスチャ呼び出し時にのみ実行される構成になっていること

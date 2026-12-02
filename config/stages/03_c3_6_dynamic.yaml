@@ -1,0 +1,66 @@
+id: 03_c3_6_dynamic
+generator_role: architect
+reviewer_role: reviewer
+option_key: c3_dynamic
+diagram_type: sequence
+
+inputs:
+  - path: output/specs/03_c3/api_contract/spec.yaml
+    purpose: "API エンドポイント契約・ステータスコード・コンポーネント間 I/F・送出例外（厳密一致の基準）"
+    optional: true
+  - path: output/specs/03_c3/data_models/spec.yaml
+    purpose: "共通データモデル・DTO 名・generated_by の参照元"
+    optional: true
+  - path: output/specs/03_c3/backend/*/spec.yaml
+    purpose: "Backend のコンポーネント ID・責務・依存方向・外部接続先（必須照合）"
+    optional: true
+  - path: output/specs/03_c3/frontend/*/spec.yaml
+    purpose: "Frontend のコンポーネント構成（存在する場合）"
+    optional: true
+  - path: output/specs/03_c3/database/*/spec.yaml
+    purpose: "DB コンテナ ID・アクセスパターン・削除/エラー方針"
+    optional: true
+  - path: input/req.yaml
+    purpose: "原本の機能要件・受け入れ基準（正常系・異常系の根拠）"
+
+outputs:
+  yaml: output/specs/03_c3/dynamic/spec.yaml
+  diagram: output/specs/03_c3/dynamic/diagram.md
+
+instruction: |
+  入力一覧（input_files）を読み込み、C4モデル Level 3 の補足ビューである「コンポーネント間動的フロー（シーケンス仕様）」を作成してください。
+
+  守るべきルール:
+  - `participants` および各ステップの `from` / `to` には、入力仕様に定義された ID（例: `ACT_01`, `CMP_01`〜`CMP_05`, `CNT_02`）のみを使用すること。
+  - 各ステップで呼び出すメソッド名・渡す引数/DTO名・戻り値・送出例外名は、`api_contract` の `component_interfaces` と完全に一致させること。
+  - 外部データストア（`CNT_02` 等）へ直接クエリを発行する主体は、Backend C3 の `external_interactions` で DB への出力を持つコンポーネント（通常はリポジトリ層 `CMP_03`）とすること。DB 接続管理コンポーネント（`CMP_04` 等）は「接続の取得・返却」のみを行い、`CMP_04` から `CNT_02` へ SQL を実行する誤った流れを描かないこと（正しい順: `CMP_03 -> CMP_04: get_db_connection()` → `CMP_04 -->> CMP_03: Connection` → `CMP_03 -> CNT_02: SQL実行` → `CNT_02 -->> CMP_03: 実行結果`）。
+  - `req.yaml` の全機能要件について正常系フロー（`kind: "normal"`）を定義し、さらに代表的な異常系フロー（存在しない ID の削除による 404 等、`kind: "error"`）を最低 1 件以上含めること。
+  - 異常系フローでは、`api_contract` の `raises` に定義された例外がどのコンポーネントで発生し、どの経路で共通例外処理（`CMP_05` 等）へ渡されて HTTP ステータスコードへ変換されるかを矛盾なく記述すること。
+  - 図を出力する場合は、1 つの Mermaid `sequenceDiagram` コードブロック内に全フローを収め、`Note over ...` や `rect` でフローごとの区切りを明示すること（メッセージ矢印は `->>` / `-->>` を使用）。
+
+template: |
+  level: "C3_DYNAMIC"
+  participants:
+    - id: "ACT_01"
+      name: ""
+      kind: "actor"
+  flows:
+    - id: "SEQ_01"
+      requirement_ref: "FR-01"
+      api_ref: "API_01"
+      kind: "normal"
+      name: ""
+      steps:
+        - step: 1
+          from: "ACT_01"
+          to: "CMP_01"
+          action: ""
+          detail: ""
+      result: ""
+
+review_criteria:
+  - すべての参加者 ID（participants / from / to）が C2/C3 の定義と一致しており、未定義コンポーネントが登場していないこと
+  - メソッド名・引数/DTO名・戻り値・送出例外名が api_contract の component_interfaces と完全に一致していること
+  - DB 接続管理（CMP_04 等）が SQL を実行するねじれがなく、Backend C3 の external_interactions 通りにリポジトリ層が接続を取得してから DB（CNT_02）へ SQL を実行する順序になっていること
+  - req.yaml の全機能要件の正常系と、代表的な異常系（404 等）の例外伝搬経路が漏れなく定義されていること
+  - Mermaid の `sequenceDiagram` が YAML のフロー内容と一致し、日本語ラベルで記述されていること

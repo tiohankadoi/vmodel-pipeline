@@ -1,0 +1,45 @@
+allow_stdlib: true
+
+external_libraries:
+  fastapi:
+    package: "fastapi>=0.115.0,<1.0.0"
+    always_install: true
+    allowed_symbols:
+      - "FastAPI"
+      - "APIRouter"
+      - "Depends"
+      - "HTTPException"
+      - "Query"
+      - "Path"
+      - "Body"
+      - "Request"
+      - "Response"
+      - "status"
+  fastapi.responses:
+    parent: "fastapi"
+    allowed_symbols:
+      - "JSONResponse"
+  pydantic:
+    package: "pydantic>=2.8.0,<3.0.0"
+    always_install: true
+    allowed_symbols:
+      - "BaseModel"
+      - "Field"
+      - "field_validator"
+      - "model_validator"
+      - "ConfigDict"
+  uvicorn:
+    package: "uvicorn[standard]>=0.30.0,<1.0.0"
+    always_install: true
+    allowed_symbols: []
+  starlette:
+    package: "starlette>=0.38.0,<1.0.0"
+    always_install: false
+    allowed_symbols:
+      - "status"
+
+dev_libraries:
+  pytest:
+    package: "pytest>=8.0.0,<9.0.0"
+  httpx:
+    package: "httpx>=0.27.0,<1.0.0"

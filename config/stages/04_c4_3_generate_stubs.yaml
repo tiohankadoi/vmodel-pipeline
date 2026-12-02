@@ -1,0 +1,6 @@
+id: 04_c4_3_generate_stubs
+executor: stub_generator
+diagram_type: none
+
+outputs:
+  yaml: output/specs/04_c4/stubs/manifest.yaml

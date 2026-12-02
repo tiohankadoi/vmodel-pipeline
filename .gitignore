@@ -1,0 +1,28 @@
+# 環境変数・機密情報
+.env
+.env.*
+!.env.example
+
+# パイプライン実行生成物・ログ（毎回再生成されるため除外）
+output/
+
+# Python / uv / 各種 Linter キャッシュ
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# ローカル動作確認用 SQLite DB
+*.db
+*.sqlite
+*.sqlite3
+
+# OS / エディタ一時ファイル
+.DS_Store
+Thumbs.db
+.vscode/

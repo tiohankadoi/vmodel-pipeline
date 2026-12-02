@@ -1,0 +1,84 @@
+id: 03_c3_1_database
+generator_role: architect
+reviewer_role: reviewer
+use_policies: true
+
+for_each:
+  source: output/specs/02_c2/spec.yaml
+  items_key: containers
+  id_key: id
+  include:
+    type: ["Database"]
+
+inputs:
+  - path: output/specs/02_c2/spec.yaml
+    purpose: "前工程（C2）の全体コンテナ構成・永続化方針・c3_handoff"
+  - path: input/req.yaml
+    purpose: "原本の要件定義（機能要件・データ保持・並び順・削除要件の根拠）"
+
+outputs:
+  yaml: output/specs/03_c3/database/{item_slug}/spec.yaml
+  diagram: output/specs/03_c3/database/{item_slug}/diagram.md
+
+instruction: |
+  入力一覧（input_files）に含まれる全ファイルを読み込み、対象データストアコンテナ（{item_id}：target://{item_slug}）の C4モデル Level 3 相当（論理データモデル・永続化方針）仕様を作成してください。
+
+  守るべきルール:
+  - 設計対象は対象データストア（{item_id}）に限定し、利用元コンテナ（Backend 等）は外部からのアクセス元としてのみ参照すること。
+  - 要件の機能（作成・一覧・削除・並び順など）を支える論理エンティティ、概念属性、および利用元からのアクセスパターンを漏れなく定義すること。
+  - 以下の永続化設計方針（data_policies）を曖昧にせず具体的に決定すること：
+    - id_strategy: IDの方式（UUID / 自動採番整数等）、採番責任（アプリ側かDB側か）、一意性・不変性
+    - timestamp_strategy: 作成日時等のタイムゾーン基準（UTC等）、フォーマット方針、生成責任
+    - deletion_strategy: 物理削除か論理削除か、存在しないIDへの削除時の扱い
+    - integrity_and_concurrency: 必須・一意・外部キー制約の方針、トランザクション・同時実行制御の方針
+    - lifecycle_and_migration: スキーマ初期化・マイグレーション方針およびテスト用一時DBでの初期化手順
+  - 複数エンティティ間の関係がある場合は entity_relationships に記述し、単一エンティティのみの場合は空配列 [] にすること。
+  - 以下の C3.5 / L4 の詳細は書かないこと：
+    - SQL の CREATE TABLE 文・CREATE INDEX 文などの DDL コード
+    - SQLite 固有の厳密な物理カラム型定義やソースコード実装
+  - Mermaid 図（graph TD）では、`subgraph {item_id}["データストア名"] ... end` で対象データストアを囲み、内部の論理エンティティと、外側の利用元コンテナからのアクセス関係線（-->）を描画すること。
+  - c3_5_handoff.decisions_required には C3 で解決済みの事項を転記せず、次工程 C3.5 で新たに確定すべき事項（物理テーブル名・カラム名とデータ型・DDL制約・インデックス定義等）のみを書くこと。
+
+template: |
+  level: "C3"
+  container_type: "Database"
+  container_ref: "{item_id}"
+  container_name: ""
+  entities:
+    - id: "ENT_01"
+      name: ""
+      responsibility: ""
+      conceptual_attributes:
+        - ""
+  entity_relationships: []
+  access_patterns:
+    - id: "AP_01"
+      caller_container: ""
+      operation: ""
+      target_entity: "ENT_01"
+      filter_or_sort: ""
+  data_policies:
+    id_strategy: ""
+    timestamp_strategy: ""
+    deletion_strategy: ""
+    integrity_and_concurrency: ""
+    lifecycle_and_migration: ""
+  design_decisions:
+    - topic: ""
+      decision: ""
+      rationale: ""
+  c3_5_handoff:
+    design_focus: ""
+    relevant_constraints:
+      - ""
+    decisions_required:
+      - ""
+    c3_5_done_criteria:
+      - ""
+
+review_criteria:
+  - 設計対象が {item_id} の論理データ設計に限定されており、要件の全機能（作成・一覧・並び順・削除等）が entities と access_patterns でカバーされていること
+  - data_policies の 5 項目（ID採番・日時・削除・整合性/トランザクション・初期化/マイグレーション）がいずれも曖昧でなく具体的に決定されていること
+  - SQL DDL（CREATE TABLE等）やソースコード実装など C3.5 / L4 の細部が混入しておらず、out_of_scope（認証・タグ・検索等）のエンティティも存在しないこと
+  - Mermaid（graph TD）が `subgraph` で対象データストアを囲み、利用元コンテナとエンティティ間のアクセス線が YAML と一致していること
+  - c3_5_handoff.decisions_required に C3 で決定済みの事項が重複転記されておらず、C3.5 で確定すべき物理スキーマ・契約事項のみが記載されていること

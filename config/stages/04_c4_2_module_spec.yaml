@@ -1,0 +1,105 @@
+id: 04_c4_2_module_spec
+generator_role: architect
+reviewer_role: reviewer
+diagram_type: none
+analyzers: ["c4_module_spec", "c4_stub_lint"]
+context_slice: c4_module
+compact_dependencies: true
+
+for_each:
+  source: output/specs/04_c4/*/file_map/spec.yaml
+  items_key: files
+  id_key: slug
+  slug_key: slug
+  order_by_depends_on: true
+
+depends_on_inputs:
+  path_template: "output/specs/04_c4/{container_slug}/modules/*/{dep_slug}/spec.yaml"
+  purpose: "このファイルが依存する下位モジュールの公開インターフェース（import するシンボル名・型・メソッド名はここから正確に参照すること）"
+
+inputs: []
+
+outputs:
+  yaml: output/specs/04_c4/{container_slug}/modules/{component_ref}/{item_slug}/spec.yaml
+
+instruction: |
+  入力一覧（input_files）を読み込み、対象モジュール（`target://{item_slug}`）の「1 ファイル詳細設計仕様（型・クラス・関数シグネチャ・振る舞い）」を YAML のみで作成してください。
+
+  守るべきルール:
+  - `container_slug`・`slug`・`file_path`・`role`・`component_ref` は `target://{item_slug}` と完全に一致させること。
+  - **YAML スキーマ形式の厳守（キー名・配列形式の誤り禁止）:**
+    - `imports` の各要素は必ず `{ from: "モジュール名", names: ["シンボル名"] }` の辞書形式で記述すること（`from` キー必須、文字列単体の配列は禁止）。
+    - `params` は必ず `- { name: "引数名", type: "型名" }` のオブジェクト配列で記述すること（`["memo: Memo"]` のような文字列配列は禁止）。
+    - `sql_statements` は必ず `- { name: "SQL定数名", sql: "SELECT ..." }` の形式で記述すること（`statement` ではなく `sql` キーを使うこと）。
+  - **`imports` の記載対象（過不足・未使用シンボルの禁止）:**
+    - 外部ライブラリは Python 標準ライブラリおよび `config/allowed_libraries.yaml` の `external_libraries` に記載されたもののみ許可される。
+    - ローカルモジュール（`app.xxx`）は `target://{item_slug}` の `depends_on` に宣言されたファイルのみ許可される。
+    - `imports` には、**①この仕様 YAML 内の `bases`・`attributes[].type`・`params[].type`・`returns`・`raises` で実際に使用する型/例外、②処理で呼び出す依存モジュールのモジュール単位 import（`names: []`）のみ** を列挙すること（`slice://allowed_libraries` の一覧コピーや、この YAML 内で使われていない `status`・`Field`・`ConfigDict`・`NotFoundError` 等の未使用シンボルは一切書かないこと）。
+  - **同名シンボルのインポート衝突禁止（Ruff F811 対策・重要）:**
+    - 依存先モジュールの関数名・クラス名・定数名が、このファイルで定義する関数名・クラス名・定数名と 1 つでも同じ場合（例: `router` と `service` の両方に `create_memo` がある場合や、`db_manager` と `config` の定数名）は、`names: [...]` で個別指定せず、**最初から `{ from: "app.service", names: [] }` のようにモジュール単位で import すること**。
+  - `component_ref` が `CMP_01`〜`CMP_05` の場合、`api_contract` の `component_interfaces` に定義された対象コンポーネントの `operations[].name` を、このモジュールの `functions` または `classes[].methods` に**完全一致の名前で漏れなく定義**すること（必要に応じて `_` 始まりの補助関数や DI 関数・初期化関数を追加するのは可）。
+  - **引数（`params`）と戻り値型（`returns`）の導出ルール（最重要）:**
+    - 共通論理型の Python 型対応：`integer -> int`, `string/text/uuid -> str`, `datetime_utc -> datetime`, `boolean -> bool`。コレクション・ユニオン型は `typing.List` / `typing.Optional` ではなく標準組み込み表記（`list[Memo]`, `dict[str, Any]`, `str | None`）に統一すること。DB 接続や例外ハンドラは実体に合わせて `sqlite3.Connection`・`Exception`・`JSONResponse` 等の正確な Python 型で確定させること。
+    - `endpoints` で `path_params`（例: `["id"]`）や `query_params` が定義されている操作（およびそれを呼び出す下位のサービス・リポジトリの操作）には、対応するモデル／テーブルのフィールド型（例: `id` が `uuid` なら `id: str`）を必ず `params` に定義すること。
+    - 新規作成（POST 相当）の操作では、`data_models` の `generated_by` に従い、ルーターおよびサービス層は入力 DTO（`generated_by: "client"` の項目のみを持つ DTO、例: `CreateMemoRequest`）を受け取り、リポジトリ層は `generated_by: "app"` の項目（`id`, `created_at` 等）が 1 つでもあればサービスで補完済みのドメインモデル（例: `Memo`）を受け取るシグネチャにすること。
+    - `sql_statements` にプレースホルダ（`?`）が含まれる場合は、そのバインド値に対応する引数（例: `WHERE id = ?` なら `id: str`）を必ずメソッド・関数の `params` に定義すること。
+  - ルーター担当モジュール（`CMP_01` 等で HTTP エンドポイントを定義するファイル）では、`fastapi` から `APIRouter` を import し、`constants` に `name: "router"`, `type: "APIRouter"` を定義して、各エンドポイント関数をこの `router` に登録する設計に統一すること。
+  - `role: "entrypoint"`（`main.py`）では、`fastapi` から `FastAPI` を import し、以下を必ず定義すること：
+    1. `create_app() -> FastAPI` 関数：DB テーブル初期化（`infra_init` 等）・`router` 登録（`include_router`）・共通例外ハンドラ登録を行って `FastAPI` インスタンスを返す。
+    2. `constants` に `name: "app"`, `type: "FastAPI"`, `value: "create_app()"`（`uvicorn app.main:app` の起動口）。
+  - `role: "schema"` のモジュールでは、`data_models` に定義された `dtos` だけでなく `models`（例: `Memo`）も漏れなく `pydantic_model` として定義すること。
+  - URL プレフィックスは `api_contract` の `base_path` と `endpoints[].path` を結合した実パス（例: `/api/v1/memos`, `/api/v1/memos/{id}`）に統一し、`created_at` が DB 自動生成の場合は DDL に `DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))` 等の UTC ISO8601 デフォルトを明記すること。
+  - 命名規約は `slice://naming_conventions/*` に記載された対象言語のルールに厳密に従うこと（違反時は後続 Linter で不合格となる）。また、Python 予約語や同一スコープ内の重複名を使わないこと。
+  - 例外クラス（`kind: "exception"`）の `bases` は `["Exception"]`（または他の例外クラス）のみとし、`BaseModel` と多重継承しないこと。エラーレスポンス用の Pydantic モデルが必要な場合は、例外クラスとは別の `kind: "pydantic_model"` クラス（例: `ErrorResponse`）として定義すること。
+  - 型アノテーション（`params[].type`・`returns`・`attributes[].type`）にはモジュール名（例: `app.repository`）を直接書かないこと。依存先がトップレベル関数群のモジュールである場合は、`__init__` の引数で受け取らず `from app.xxx import ...`（同名衝突時は `{ from: "app.xxx", names: [] }`）で呼び出す設計にすること。DI を行う場合は依存先でクラスまたは `Protocol` が定義されている場合のみそのクラス名を指定すること。
+  - ソースコード本体（関数ボディ）は書かず、スタブ機械生成と本実装の設計図になる要素だけを以下の形式で記述すること（該当が無い配列は `[]` のままにすること）：
+    - `imports`: `- { from: "app.schemas", names: ["Memo", "CreateMemoRequest"] }`
+    - `constants`: `- { name: "DEFAULT_DB_PATH", type: "str", value: "\"memos.db\"", description: "既定のSQLiteパス" }`
+    - `classes`:
+      ```yaml
+      - name: "MemoRepository"
+        kind: "class"   # class / pydantic_model / exception / protocol
+        bases: []
+        doc: "説明"
+        attributes:
+          - { name: "title", type: "str", default: "" }
+        methods:
+          - name: "save_memo"
+            params:
+              - { name: "memo", type: "Memo" }
+            returns: "Memo"
+            raises: []
+            behavior: "具体的な処理仕様"
+      ```
+    - `functions`:
+      ```yaml
+      - name: "get_connection"
+        params: []
+        returns: "sqlite3.Connection"
+        raises: []
+        behavior: "具体的な処理仕様"
+      ```
+    - `raises` キーは送出例外が無い場合も省略せず `raises: []` と明記すること（グローバル例外ハンドラへ委譲するルーター等も `own_interface` に従い `raises: []` とする）。
+    - `sql_statements`: SQL を発行するモジュールのみ `- { name: "INSERT_MEMO", sql: "INSERT INTO ..." }` を記述（不要なら `[]`）。
+
+template: |
+  level: "C4_MODULE_SPEC"
+  container_slug: "{container_slug}"
+  slug: "{item_slug}"
+  file_path: ""
+  role: ""
+  component_ref: ""
+  summary: ""
+  imports: []
+  constants: []
+  classes: []
+  functions: []
+  sql_statements: []
+
+review_criteria:
+  - container_slug・file_path・role・component_ref が target://{item_slug} と一致し、責務外（他ファイルの担当処理）が混入していないこと
+  - 外部ライブラリの import が Python 標準ライブラリおよび config/allowed_libraries.yaml の許可範囲内に収まっていること
+  - ローカル import が depends_on の範囲内に収まり、この仕様 YAML 内の型注釈・基底クラス・送出例外で実際に使用するシンボルおよび呼び出し対象モジュール（names=[]）が過不足なく記載されていること（未使用シンボルの列挙や同名衝突がないこと）
+  - role が schema の場合は data_models の models と dtos が網羅され、ルーター担当には APIRouter（router）、entrypoint には create_app と app および DB 初期化・ルーター・例外ハンドラ登録経路が定義されていること
+  - component_ref に対応する api_contract の own_interface（対象コンポーネント自身の契約）の操作名・送出例外が漏れなく定義され、endpoints の path_params や data_models の型定義（uuid->str 等）・SQL プレースホルダと引数型・戻り値型が完全に整合していること（依存先の spec.yaml に記載された raises を対象モジュールへ要求しないこと。また、ルーターがグローバル例外ハンドラへ委譲するため raises が空配列 [] となっている場合は正常と判定すること）
+  - 関数ボディの実装コードが混入せず、次工程のスタブ生成・テスト設計・本実装に必要な型と仕様が曖昧なく定義されていること

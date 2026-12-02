@@ -1,0 +1,6 @@
+id: 07_verify
+executor: final_verifier
+diagram_type: none
+inputs: []
+outputs:
+  yaml: output/specs/07_verify/report.yaml

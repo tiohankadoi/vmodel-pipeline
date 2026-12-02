@@ -1,0 +1,74 @@
+id: 02_c2
+generator_role: architect
+reviewer_role: reviewer
+
+inputs:
+  - path: output/specs/01_c1/spec.yaml
+    purpose: "前工程（C1）の確定仕様と c2_handoff（L2で解決すべき設計事項・完了条件）"
+  - path: input/req.yaml
+    purpose: "原本の要件定義（機能要件・技術制約・スコープ外の根拠確認用）"
+
+outputs:
+  yaml: output/specs/02_c2/spec.yaml
+  diagram: output/specs/02_c2/diagram.md
+
+instruction: |
+  入力一覧（input_files）に含まれる全ファイルを読み込み、C4モデル Level 2（Container）の仕様を作成してください。
+
+  守るべきルール:
+  - C1 の対象システム（SYS_MAIN）の内部を、実行単位およびデータストア単位の「コンテナ」に分割し、各コンテナの種別（type）・実行形態（runtime_mode）・採用技術・責務・コンテナ間の通信プロトコルを定義すること。
+  - type は "Backend" / "Frontend" / "Database" / "Queue" / "Cache" のいずれかを使用すること。  - runtime_mode には、独立プロセスかインプロセス組み込み（ローカルファイル I/O 等）かが判別できる実行形態を明記すること。
+  - persistence_policy には曖昧な表現を避け、保存先と設定による差し替え方針（テスト用一時DBへの切替可否等）、接続の開閉・トランザクション管理方針、永続化するデータの境界を具体的に書くこと。
+  - C1 の c2_handoff.decisions_required に挙げられた意思決定事項をすべて解消し、設計結果として反映すること。
+  - 以下の L3 以降の詳細は、図や containers / relationships / persistence_policy に一切書かないこと：
+    - 具体的な API エンドポイントパス、HTTPメソッド、リクエスト/レスポンスJSONスキーマ、ステータスコード
+    - DBテーブルのカラム定義やSQL文
+    - ソースコードのファイル構成、クラス・関数設計
+  - C1 で定義された out_of_scope（認証・UI・検索等）に該当するコンテナや機能を追加しないこと。
+  - Mermaid 図（graph TD）では、対象システムのコンテナ群を `subgraph SYS_MAIN["システム名"] ... end` で囲み、外側のアクター／外部システムとの境界と通信プロトコルを明確に表現すること。
+  - c3_handoff には、次工程（L3: 各アプリケーションコンテナ内部のコンポーネント分割・モジュール設計）に必要な情報だけを選別して変換すること。
+    - relevant_constraints にはコンポーネント設計・モジュール分割に影響する制約（技術スタック・ファイル規模や責務分離など）を抽出し、L4のテスト実行環境のみの条件は除外すること。
+    - decisions_required にはコンテナ内部のコンポーネント分割・依存関係・データアクセス抽象化など L3 で決めるべき事項のみを書くこと。
+    - c3_done_criteria には L3 仕様書自体が合格とみなされる条件のみを書くこと。
+
+template: |
+  level: "C2"
+  system_ref: "SYS_MAIN"
+  actors:
+    - id: "ACT_01"
+      name: ""
+  external_systems: []
+  containers:
+    - id: "CNT_01"
+      slug: "memo_api"
+      name: ""
+      type: "Backend"
+      runtime_mode: ""
+      technology: ""
+      responsibility: ""
+  relationships:
+    - from: "ACT_01"
+      to: "CNT_01"
+      protocol: ""
+      description: ""
+  persistence_policy:
+    storage: ""
+    configurability: ""
+    connection_management: ""
+    data_boundary: ""
+  c3_handoff:
+    design_focus: ""
+    relevant_constraints:
+      - ""
+    decisions_required:
+      - ""
+    c3_done_criteria:
+      - ""
+
+review_criteria:
+  - C1 のシステム境界・アクター・out_of_scope と矛盾がなく、対象システムが適切なコンテナに分割されていること
+  - 各コンテナの type（Backend / Frontend / Database 等）と runtime_mode（独立プロセスかインプロセス組み込みか等）が技術スタックと矛盾なく明記されていること
+  - persistence_policy が曖昧でなく、保存先・設定による差し替え方針・接続管理・データ境界が具体的に定義されていること
+  - APIエンドポイント詳細（URLパス・HTTPメソッド・ステータスコード等）、DBカラム定義、コード/ファイル設計など L3 以降の細部が混入していないこと
+  - Mermaid（graph TD）が `subgraph` で自システム境界を囲んでおり、ノードと関係が YAML の内容と一致していること
+  - c3_handoff が L3（コンポーネント設計）向けに適切に選別・変換されており、L4のテスト通過条件などがそのまま転記されていないこと

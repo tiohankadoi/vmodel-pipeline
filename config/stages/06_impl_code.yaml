@@ -1,0 +1,39 @@
+id: 06_impl_code
+generator_role: architect
+reviewer_role: reviewer
+output_format: python
+diagram_type: none
+analyzers: ["impl_code"]
+context_slice: impl_code
+
+for_each:
+  source: output/specs/04_c4/*/file_map/spec.yaml
+  items_key: files
+  id_key: slug
+  slug_key: slug
+  order_by_depends_on: true
+  depends_key: depends_on
+
+inputs: []
+
+outputs:
+  status_dir: output/specs/06_impl/{container_slug}/{item_slug}
+  code: "{dist_dir}/{container_slug}/{file_path}"
+
+instruction: |
+  入力一覧（input_files）のテストコード（`tests://...`）・言語/役割別実装規約（`slice://impl_rules/*`）・
+  C4-2 仕様・現行スタブ・依存先の最新実装コードに従い、対象モジュール `{file_path}` の完全な本実装コードを作成してください。
+
+  守るべき共通ルール:
+  - テストコード（`tests/unit/test_{item_slug}.py`・`tests/integration/test_api.py`・`tests/conftest.py`）を最優先の受け入れ仕様とし、すべてのアサーション・例外型・HTTP ステータス・レスポンス構造を満たすこと。
+  - `slice://impl_rules/*` に含まれる `common_rules` および `role_specific_rules` をすべて厳守すること。
+  - `slice://naming_conventions/*` の命名規約を遵守すること。
+  - 現行スタブに定義されている公開クラス名・公開メソッド名・公開関数名・公開定数名は削除・改名しないこと（必要な内部ヘルパー・内部属性の追加は許可する）。
+  - 依存先モジュールの最新実装コード（`impl://...`）と、参照するモジュール名・関数名・クラス名・引数・戻り値型を厳密に一致させること。
+
+review_criteria:
+  - 現行スタブの公開クラス・メソッド・関数・定数名が維持され、未実装のスタブ処理が残っていないこと
+  - 対応する単体テストおよび API 結合テスト・テスト環境設定の前提とアサーションをすべて満たす実装になっていること
+  - 依存先モジュールの最新実装コードと import・引数・戻り値型が完全に整合していること
+  - slice://impl_rules/* に記載された役割別ルール（例外送出・変換・登録、DB 保存形式、DTO 変換等）に従っていること
+  - （注記）Linter・型チェック・コメント言語・行数制限は前段の機械検証で判定済みのため、レビューでは生成コードのロジックと仕様整合性のみを評価すること

@@ -1,0 +1,37 @@
+id: 05_test_4_integration_tests
+generator_role: architect
+reviewer_role: reviewer
+output_format: python
+diagram_type: none
+analyzers: ["test_code"]
+context_slice: test_integration
+
+for_each:
+  source: output/specs/04_c4/stubs/manifest.yaml
+  items_key: containers
+  id_key: container_slug
+  slug_key: container_slug
+
+inputs: []
+
+outputs:
+  status_dir: output/specs/05_test/{container_slug}/integration
+  code: "{dist_dir}/{container_slug}/tests/integration/test_api.py"
+
+instruction: |
+  入力一覧（input_files）の結合テスト計画・`conftest.py`・`req.yaml`・`api_contract`・`data_models`・スタブ実コードに従い、
+  API 結合テスト `tests/integration/test_api.py` を完全な Python コードとして作成してください。
+
+  守るべきルール:
+  - `integration_test_cases` の全ケース、および `req.yaml` の全機能要件（受け入れ基準）を漏れなく実装すること。
+  - HTTP リクエストは `tests/conftest.py` の `client` フィクスチャ（`TestClient`）経由で発行し、URL パスは `api_contract` の `base_path + endpoints[].path`（例: `/api/v1/memos`, `/api/v1/memos/{id}`）に厳密一致させること。
+  - レスポンスのステータスコード（201 / 200 / 204 / 404 / 422 等）、JSON フィールド名（`data_models` / `error_response_format`）、並び順（作成日時降順など）、削除後に一覧から消えることの連続確認まで具体的にアサートすること。
+  - **未使用 import の徹底禁止（Ruff F401 対策）:** `pytest.` をコード内で直接呼ぶ場合のみ `import pytest` を書くこと。本文で直接参照しない型やモジュール（`datetime`, `json` 等）は import しないこと。
+  - スタブ都合の仮テスト（`NotImplementedError` を期待する等）は書かず、本実装完了後に PASS すべき受け入れテストとして記述すること。
+  - 1 ファイル 300 行以内に収め、Ruff（E, F, N, B）に違反しないコード（`test_` 始まりの `snake_case`）にすること。
+  - コード内のコメント（`# ...`）・docstring・例外やアサーションのメッセージはすべて日本語で記述すること（英語の定型コメントは禁止）。
+
+review_criteria:
+  - req.yaml の全機能要件と integration_test_cases の全ケースが網羅されていること
+  - エンドポイントURL・HTTPメソッド・リクエストJSON・期待ステータスコード・レスポンスJSON構造が api_contract と data_models に完全一致していること
+  - conftest.py の client フィクスチャを正しく使用し、未使用 import や Ruff・pytest 収集エラーがないこと

@@ -1,0 +1,44 @@
+id: 05_test_3_unit_tests
+generator_role: architect
+reviewer_role: reviewer
+output_format: python
+diagram_type: none
+analyzers: ["test_code"]
+context_slice: test_unit
+
+for_each:
+  source: output/specs/05_test/*/plan/spec.yaml
+  items_key: unit_test_targets
+  id_key: slug
+  slug_key: slug
+
+inputs: []
+
+outputs:
+  status_dir: output/specs/05_test/{container_slug}/unit/{item_slug}
+  code: "{dist_dir}/{container_slug}/tests/unit/test_{item_slug}.py"
+
+instruction: |
+  入力一覧（input_files）の単体テスト計画・`conftest.py`・対象モジュールの C4-2 仕様・スタブ実コードに従い、
+  `tests/unit/test_{item_slug}.py` を完全な Python コードとして作成してください。
+
+  守るべきルール:
+  - `target://{item_slug}` の `test_cases` に定義されたすべてのテストケースを漏れなく実装すること。
+  - テスト対象および依存先の import 先・クラス名・関数名・引数名・戻り値型・例外クラス名は、必ず `stub://...` の実コードと完全一致させること。
+  - **未使用 import の徹底禁止（Ruff F401 対策）:**
+    - `pytest.raises` や `@pytest.mark` などコード本文で `pytest.` を直接呼ぶ場合のみ `import pytest` を書くこと（フィクスチャを引数で受け取るだけなら `import pytest` は書かないこと）。
+    - テスト本文で直接使わないモジュールやシンボル（`sqlite3`, `pydantic.Field`, `datetime` 等）は、スタブ側に書いてあってもテストファイルへ import しないこと。
+  - **`monkeypatch.setattr` の呼び出し形式:** 3 引数なら第 1 引数にモジュールオブジェクト本体（例: `monkeypatch.setattr(db_manager, "DEFAULT_DB_PATH", ...)`）、文字列指定なら 2 引数（例: `monkeypatch.setattr("app.db_manager.DEFAULT_DB_PATH", ...)`）のみを使用すること。第 1 引数に文字列を渡す 3 引数呼び出しは厳禁。
+  - **カスタム例外のインスタンス化:** スタブ上で独自の `__init__` が定義されていない例外クラス（`Exception` 継承のみ）は、キーワード引数（`message=...`）ではなく位置引数（例: `NotFoundError("not found")`）で生成すること。
+  - フィクスチャは `pytest` 標準フィクスチャ（`monkeypatch`, `tmp_path` 等）および `tests/conftest.py` に実在するフィクスチャ名のみを使用すること。
+  - 現在はスタブ段階（各関数ボディが `raise NotImplementedError`）であるため、本実装後に PASS する正しいアサーションをそのまま記述すること（`pytest.raises(NotImplementedError)` のようなスタブ向けの仮テストは書かないこと）。
+  - 1 ファイル 300 行以内に収め、Ruff（E, F, N, B）に違反しないコード（`test_` 始まりの `snake_case`）にすること。
+  - コード内のコメント（`# ...`）・docstring・例外やアサーションのメッセージはすべて日本語で記述すること（英語の定型コメントは禁止）。
+  - **FastAPI `JSONResponse` の単体テスト:** `JSONResponse` オブジェクトには `.json()` メソッドが存在しない（`.json()` は `TestClient` のレスポンス専用）。`handle_exception` など `JSONResponse` を直接返す関数を単体テストする場合は、`import json` を用いて `data = json.loads(response.body)` で JSON をデコードして検証すること。
+  - **クラスメソッドを `MagicMock` で差し替える際の引数注意:** `monkeypatch.setattr("app.xxx.ClassName.method", mock_obj)` でクラスのメソッドに `MagicMock` を代入した場合、インスタンス経由で呼び出しても `MagicMock` には第 1 引数 `self` が渡されず、実引数のみが `call_args` に記録される。`args, _ = mock_obj.call_args` で検証する際は `args[1]` ではなく `args[0]` を参照すること。
+
+review_criteria:
+  - test_plan で指定された対象モジュールの全テストケースが漏れなく実装されていること
+  - import 元・呼び出す関数/メソッド名・引数・monkeypatch 対象と引数形式・フィクスチャ名がすべてスタブおよび conftest.py に実在し、未使用 import や型・引数の不整合がないこと
+  - スタブ都合の仮テスト（NotImplementedError を期待する等）ではなく、C4-2 仕様の振る舞いを検証する本実装向けのアサーションになっていること
+  - （注記）monkeypatch.setattr でクラスメソッドへ MagicMock インスタンスを直接代入した場合、呼び出し時に第 1 引数 self は渡されないため、call_args の先頭要素は args[0] であることを前提にレビューすること

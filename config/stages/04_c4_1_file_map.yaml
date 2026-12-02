@@ -1,0 +1,60 @@
+id: 04_c4_1_file_map
+generator_role: architect
+reviewer_role: reviewer
+diagram_type: none
+analyzers: ["c4_file_map"]
+
+for_each:
+  source: output/specs/02_c2/spec.yaml
+  items_key: containers
+  id_key: id
+  slug_key: slug
+  include:
+    type: ["Backend"]
+
+inputs:
+  - path: output/specs/02_c2/spec.yaml
+    purpose: "C2 全体構成・技術スタック"
+  - path: output/specs/03_c3/backend/{item_slug}/spec.yaml
+    purpose: "対象コンテナの Backend C3 全コンポーネント ID・責務・依存方向（網羅・逆流チェック基準）"
+  - path: output/specs/03_c3/data_models/spec.yaml
+    purpose: "共通論理型・DTO・物理テーブル定義"
+  - path: output/specs/03_c3/api_contract/spec.yaml
+    purpose: "API エンドポイント契約・コンポーネント間 I/F・送出例外"
+  - path: input/req.yaml
+    purpose: "原本の機能要件・1ファイル300行制約・スコープ外"
+
+outputs:
+  yaml: output/specs/04_c4/{item_slug}/file_map/spec.yaml
+
+instruction: |
+  入力一覧（input_files）を読み込み、対象コンテナ（{item_id} / {item_slug}：target://{item_slug}）の「1 責務 1 ファイル配置マップ」を YAML のみで作成してください（個別の関数やクラス詳細は次工程で定義するため書かないこと）。
+
+  守るべきルール:
+  - `container_ref` は `"{item_id}"`、`container_slug` は `"{item_slug}"`、`app_root` は `"output/app/{item_slug}"`、Python パッケージ名は `"app"` とし、すべての `file_path` は `app/<module_name>.py` の形式にすること（`app/__init__.py` は自動生成するため含めないこと）。
+  - `slug` は `file_path` の拡張子を除いた英小文字スネークケースとし、Python 標準ライブラリ名（`logging`, `json`, `sqlite3`, `types` 等）と衝突する名前は避けること。
+  - `role` は許可値（`component` / `schema` / `exception` / `config` / `entrypoint` / `infra_init`）のみ使用し、Backend C3 のすべてのコンポーネント ID（`CMP_01`〜`CMP_05` 等）を漏れなく `role: "component"` のファイルへ割り当てること。横断ロールの `component_ref` は `"CROSS_CUTTING"` とすること。
+  - `depends_on` には、このファイルが直接 `import` するローカルファイルの `slug` のみを漏れなく列挙すること（DTO を使う `router`・`service`・`repository` 等は `schemas` を、例外を送出・捕捉するファイルは例外定義ファイルを、`main` は `router`・`exception_handler`・`infra_init` 等を忘れず含めること。ただし、例外を捕捉せずグローバル例外ハンドラへ委譲するだけのルーターは例外定義ファイルに依存しない）。
+  - 依存は循環のない DAG とし、Backend C3 の依存方向と逆流させないこと。横断ファイル（`schema`・`exception`・`config`）から `component` への依存は禁止。
+  - `component_ref` の値ルール: `role: "component"` のファイルには Backend C3 のコンポーネント ID（`CMP_01`〜`CMP_05` 等）を割り当て、それ以外の `role`（`schema`, `exception`, `config`, `entrypoint`, `infra_init`）は **例外なくすべて `component_ref: "CROSS_CUTTING"`** とすること（`main.py` 等の `entrypoint` も必ず `"CROSS_CUTTING"` とし、空文字 `""` や `null` にしないこと）。
+  - 例外定義と例外ハンドラの分離: `api_contract` でカスタム例外（`NotFoundError` 等）が送出される場合は、グローバル例外ハンドラ（`CMP_05`、`role: "component"`、`app/exception_handler.py` 等）とは別に、例外クラス定義専用ファイル（`role: "exception"`、`component_ref: "CROSS_CUTTING"`、`app/exceptions.py` 等）を 1 つ独立して配置すること。
+
+template: |
+  level: "C4_FILE_MAP"
+  container_ref: "{item_id}"
+  container_slug: "{item_slug}"
+  app_root: "output/app/{item_slug}"
+  package_name: "app"
+  files:
+    - slug: "schemas"
+      file_path: "app/schemas.py"
+      role: "schema"
+      component_ref: ""  # roleがcomponentならCMP_xx、それ以外(entrypoint含む)は必ず"CROSS_CUTTING"
+      responsibility: ""
+      depends_on: []
+
+review_criteria:
+  - container_ref・container_slug・app_root が対象コンテナと一致していること
+  - Backend C3 のすべてのコンポーネント ID が漏れなく role="component" のファイルに割り当てられていること
+  - depends_on に循環参照や逆流がなく、かつ実際に import が必要なローカルファイル（schemas / 例外定義 / router 等）が漏れなく列挙されていること（例外を捕捉せずグローバル例外ハンドラへ委譲するルーターは例外定義ファイルへの依存不要）
+  - ファイル名・slug が Python 標準ライブラリ名や予約語と衝突しておらず、app/__init__.py が含まれていないこと

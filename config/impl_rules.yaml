@@ -1,0 +1,34 @@
+# 06_impl_code 向けの言語別・役割別実装ルール（impl_context_slicer.py が対象に応じてスライス注入）
+languages:
+  python:
+    common:
+      - "raise NotImplementedError は 1 箇所も残さず、すべての処理を実装すること。"
+      - "現行スタブから維持すべきなのは公開クラス名・公開関数名・公開メソッド名・公開定数名のみ。現行スタブや C4-2 仕様の imports に記載があっても、本実装のコード本文・型注釈で実際に使用しないシンボル（Depends, HTTPException, Query, Body, Request, Response, JSONResponse, handle_exception, Memo, NotFoundError, sqlite3, typing.List, typing.Any, typing.Optional 等）は必ず削除すること（Ruff F401 対策）。"
+      - "tests/conftest.py や単体テストの monkeypatch.setattr(...) で差し替えられる対象（定数・設定属性・関数）は、必ず impl:// に実在するシンボルとテスト側の対象属性に厳密一致させること。また、差し替え対象の定数や関数（例: app.db.get_connection や app.repository の各関数）は from app.xxx import 名前 で直接束縛せず、import app.xxx（または from app import xxx）として実行時に app.xxx.名前（または xxx.名前）経由で参照・呼び出しすること。"
+      - "1 ファイル 300 行以内に収め、Ruff（E, F, N, B）および mypy（phase=impl）に違反しない型安全なコードにすること。"
+      - "コード内のコメント（# ...）・docstring・例外やアサーションのメッセージはすべて日本語で記述すること。"
+
+    roles:
+      class_based:
+        - "クラスが依存オブジェクト（MemoRepository や DatabaseManager 等）を属性に持つ場合は、引数なしでインスタンス化しても動作するよう __init__ でデフォルトインスタンスを初期化すること。"
+
+      database:
+        - "C4-2 仕様および現行スタブに定義された SQL 定数（CREATE TABLE のカラム名や制約など）は勝手に改変しないこと。タイムスタンプをマイクロ秒を含む ISO 8601 形式で保持する制御は、CREATE TABLE の DDL ではなく INSERT 等のアプリ側シリアライズ（datetime.isoformat()）で行うこと。"
+        - "sqlite3 の cursor.lastrowid は int | None 型のため、int 型フィールドへ代入する際は必ず None チェックを行うこと（mypy 対策）。"
+        - "接続 URL から sqlite:/// プレフィックスを除去する場合はスライス数値ではなく db_url.removeprefix('sqlite:///') を使用すること。"
+
+      router:
+        - "NotFoundError 等の業務例外はキャッチせずそのまま送出すること（HTTPException へ変換しないこと）。"
+        - "サービス層がドメインモデル（Memo 等）を返し、ルーター層の戻り値型がレスポンス DTO（MemoResponse 等）の場合は、そのまま return せず MemoResponse(**memo.model_dump()) のように明示的に変換して返すこと（mypy 対策）。"
+
+      exception_handler:
+        - "現行スタブの handle_exception を実装するのに加え、FastAPI 登録用の not_found_exception_handler(request: Request, exc: Exception) -> JSONResponse（404）と validation_exception_handler(request: Request, exc: Exception) -> JSONResponse（422）を定義し、定義済みの ErrorResponse モデルの全フィールドをトップレベルに持つ JSONResponse（error_data.model_dump() 等）を返すこと（from fastapi import Request および from fastapi.responses import JSONResponse を使用可）。"
+
+      entrypoint:
+        - "app/main.py は末尾に FastAPI インスタンス変数 `app: FastAPI = create_app()` を定義するため、`import app.xxx` を使うとパッケージ名 `app` と衝突して mypy [no-redef] エラーおよび実行時エラーになる。app/main.py では必ず `from app import router, exception_handler, db_manager, exceptions` のように `from app import <モジュール名>` 形式で import し、関数内では `router.router`・`db_manager.get_connection()`・`exceptions.NotFoundError` 等のようにモジュール名経由で参照すること（`exception_handler.exceptions` のような存在しない属性は参照しないこと）。また `create_app()` 内のローカル変数名は `fastapi_app = FastAPI()` のように `app` と別名にし、末尾でのみ `app: FastAPI = create_app()` を定義すること。"
+        - "impl://.../app/router.py の `APIRouter(...)` 定義を確認し、router.py 側に `prefix` が未指定であれば `include_router(router.router, prefix='/api/v1')` のように api_contract の base_path を付与すること（router.py 側に既に prefix が指定されている場合は二重付与しないこと）。"
+        - "create_app() 内で `exceptions.NotFoundError` と `fastapi.exceptions.RequestValidationError` に対して例外ハンドラを `add_exception_handler(...)` で登録すること。また DB 初期化で `get_connection()` を呼んだ場合は接続を `close()` すること。"
+
+  typescript:
+    common: []
+    roles: {}

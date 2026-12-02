@@ -1,0 +1,42 @@
+project:
+  name: "simple-memo-api"
+  purpose: "個人がローカル環境でテキストメモを作成・一覧・削除できる最小のメモ管理APIを提供する。"
+  app_type: "rest_api"
+
+actors:
+  - id: "ACT-01"
+    name: "ユーザー"
+    description: "HTTPクライアント経由でメモの登録・取得・削除を行う。"
+
+external_systems: []
+
+functional_requirements:
+  - id: "FR-01"
+    summary: "メモの作成"
+    detail: "タイトルと本文を受け取り、一意のIDと作成日時を付与して保存する。"
+    acceptance: "POSTリクエストで201が返り、ID・タイトル・本文を含むJSONが取得できること。"
+  - id: "FR-02"
+    summary: "メモ一覧の取得"
+    detail: "保存されている全メモを作成日時の降順で返す。"
+    acceptance: "GETリクエストで200が返り、登録済みメモの配列が取得できること。"
+  - id: "FR-03"
+    summary: "メモの削除"
+    detail: "指定したIDのメモを削除する。存在しないIDの場合は404を返す。"
+    acceptance: "存在するIDへのDELETEで204が返り、以降は一覧に含まれないこと。存在しないIDでは404が返ること。"
+
+constraints:
+  preferred_stack: "Python (FastAPI) + SQLite"
+  persistence: "sqlite"
+  auth: "none"
+  other:
+    - "1ファイル300行以内に収めること"
+    - "pytestで単体・APIテストが自動実行できること"
+
+out_of_scope:
+  - "ユーザー認証およびマルチユーザー機能"
+  - "フロントエンドUI画面の作成"
+  - "タグ機能や全文検索機能"
+
+done_criteria:
+  - "すべての機能要件（FR-01〜FR-03）に対する自動テストがDocker Sandbox内でパスすること"
+  - "全ソースファイルが300行以内で構成されていること"

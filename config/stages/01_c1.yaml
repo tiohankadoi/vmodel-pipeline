@@ -1,0 +1,58 @@
+id: 01_c1
+generator_role: architect
+reviewer_role: reviewer
+
+inputs:
+  - path: input/req.yaml
+    purpose: "原本の要件定義（システム境界・アクター・制約・スコープの根拠）"
+
+outputs:
+  yaml: output/specs/01_c1/spec.yaml
+  diagram: output/specs/01_c1/diagram.md
+
+instruction: |
+  入力一覧（input_files）に含まれる全ファイルを読み込み、C4モデル Level 1（System Context）の仕様を作成してください。
+
+  守るべきルール:
+  - 対象システムは「1つの単一システム（箱）」として扱い、図や system / boundaries に内部構成（DB、コンテナ分割、フレームワーク、APIエンドポイント等）を一切書かないこと。
+  - 入力の文言をそのまま転記（コピペ）せず、C1の抽象度に合わせて整理すること。
+  - c2_handoff には、次工程（L2: コンテナ構成・通信方式・永続化方針の設計）に必要な情報だけを選別して変換すること。
+    - relevant_constraints にはコンテナ設計に影響する制約のみを抽出し、コード行数制限やテスト手法などの実装制約は除外すること。
+    - decisions_required にはコンテナ分割・通信方式・永続化方針などL2で決めるべき事項のみを書き、APIエンドポイント詳細（L3の責務）は含めないこと。
+    - c2_done_criteria にはL2仕様書自体が合格とみなされる条件のみを書くこと（テスト通過やソース行数などL4の条件は書かないこと）。
+
+template: |
+  level: "C1"
+  system:
+    id: "SYS_MAIN"
+    name: ""
+    responsibility: ""
+  actors:
+    - id: "ACT_01"
+      name: ""
+      interaction: ""
+  external_systems: []
+  relationships:
+    - from: "ACT_01"
+      to: "SYS_MAIN"
+      description: ""
+  boundaries:
+    in_scope:
+      - ""
+    out_of_scope:
+      - ""
+  c2_handoff:
+    design_focus: ""
+    relevant_constraints:
+      - ""
+    decisions_required:
+      - ""
+    c2_done_criteria:
+      - ""
+
+review_criteria:
+  - 対象システムが1つの箱として表現され、内部実装（DB・コンテナ・フレームワーク・API詳細）が図や system / boundaries に混入していないこと
+  - 入力の全アクター、外部システム、主要機能、out_of_scope が漏れなく矛盾なく反映されていること
+  - Mermaid（graph TD）のノードと関係が、YAMLの system / actors / external_systems / relationships と一致していること
+  - c2_handoff.relevant_constraints からソース行数制限やテスト実行などの実装制約が除外され、decisions_required にもL3以降のAPI詳細が混入していないこと
+  - c2_handoff.c2_done_criteria に原本の done_criteria が転記されておらず、L2仕様書の完了条件へ変換されていること

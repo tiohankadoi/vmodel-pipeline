@@ -1,0 +1,30 @@
+# 要件定義の型（このファイルは直接編集せず、input/req.yaml の作成基準とする）
+project:
+  name: ""            # システム名（英数字・ハイフン推奨）
+  purpose: ""         # 何を解決するシステムか（1〜2文）
+  app_type: ""        # 例: web_app / rest_api / cli
+
+actors:
+  - id: "ACT-01"
+    name: ""          # 利用者・ロール名
+    description: ""   # このシステムで何をするか
+
+external_systems: []  # 外部連携先がなければ空配列のまま。ある場合は {id, name, description}
+
+functional_requirements:
+  - id: "FR-01"
+    summary: ""       # 機能の要約
+    detail: ""        # 具体的な振る舞い・入出力
+    acceptance: ""    # この機能が完了したと判断できる条件（テスト基準）
+
+constraints:
+  preferred_stack: "" # 希望技術があれば記載（未定なら "auto"）
+  persistence: ""     # データ永続化の要否（例: sqlite / postgres / file / none）
+  auth: ""            # 認証の要否（例: none / basic / jwt）
+  other: []           # その他の制約
+
+out_of_scope:
+  - ""                # 今回は作らない機能（LLMの過剰実装を防ぐ）
+
+done_criteria:
+  - ""                # システム全体として完成とみなす最終完了条件

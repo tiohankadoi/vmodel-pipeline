@@ -1,0 +1,75 @@
+id: 03_c3_2_data_models
+generator_role: architect
+reviewer_role: reviewer
+option_key: c3_data_models
+diagram_type: er
+use_policies: true
+
+inputs:
+  - path: output/specs/02_c2/spec.yaml
+    purpose: "C2 全体構成・永続化方針"
+  - path: output/specs/03_c3/database/*/spec.yaml
+    purpose: "DB の論理エンティティ・ID/日時/削除/初期化方針"
+    optional: true
+  - path: input/req.yaml
+    purpose: "原本の機能要件・制約"
+
+outputs:
+  yaml: output/specs/03_c3/data_models/spec.yaml
+  diagram: output/specs/03_c3/data_models/diagram.md
+
+instruction: |
+  入力一覧（input_files）を読み込み、DB と Backend で共通利用する「静的データ規格（共通論理型モデル・入出力 DTO・物理 DB スキーマ）」を作成してください。
+
+  守るべきルール:
+  - canonical_type には以下の許可済み共通論理型のみを使用すること：
+    `integer`（Pydantic: int / SQLite: INTEGER / TS: number）、`uuid`・`string`・`text`（str / TEXT / string）、`datetime_utc`（datetime ISO8601 UTC / TEXT / string）、`boolean`（bool / INTEGER / boolean）。
+  - `generated_by` は `client` / `app` / `db` のいずれかを指定し、Database C3 仕様（ID採番・日時生成責任）と一致させること。
+  - `dtos` に API リクエスト／レスポンス用の入出力型を定義し、各フィールドは `models` の項目と整合させること。制約がない項目の `constraints` は空配列 `[]` にすること。
+  - `database_tables` に物理テーブル・カラム定義・主キー・初期化方針を定義すること。制約がないカラムの `constraints` は空配列 `[]` にすること。
+  - `option://policies` に `sqlite_migration: simple_ddl` がある場合は、Alembic ではなく起動時の `CREATE TABLE IF NOT EXISTS` による初期化方針を採用すること。
+  - 図を出力する場合は Mermaid の `erDiagram` 形式で物理テーブルとカラムを表現すること。
+  - `models[].name` は後続ステージから型名として直接参照できるよう、英語の PascalCase（例: `Memo`）にすること。
+  - `dtos` には HTTP リクエストボディ／レスポンスボディで実際に使用するモデルのみ定義すること（パスパラメータだけで完結する DELETE 用の不要な Request DTO は作らないこと）。
+
+template: |
+  level: "C3_DATA_MODELS"
+  models:
+    - name: ""
+      entity_ref: "ENT_01"
+      description: ""
+      fields:
+        - name: ""
+          canonical_type: ""
+          nullable: false
+          generated_by: ""
+          constraints: []
+          description: ""
+  dtos:
+    - name: ""
+      purpose: ""
+      source_model: ""
+      fields:
+        - name: ""
+          canonical_type: ""
+          required: true
+          constraints: []
+  database_tables:
+    - table_name: ""
+      model_ref: ""
+      primary_key: ""
+      columns:
+        - name: ""
+          sqlite_type: ""
+          not_null: true
+          constraints: []
+      indexes: []
+  migration_policy:
+    strategy: ""
+    test_db_initialization: ""
+
+review_criteria:
+  - すべてのフィールドの canonical_type が許可済み共通論理型の範囲に収まっていること
+  - ID の型と generated_by、日時の生成責任、必須制約が Database C3 仕様および req.yaml と一致していること
+  - dtos と database_tables の項目名・型が models と矛盾なく対応していること
+  - option://policies（simple_ddl 等）が指定されている場合、migration_policy がその方針に従っていること

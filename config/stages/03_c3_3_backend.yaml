@@ -1,0 +1,91 @@
+id: 03_c3_3_backend
+generator_role: architect
+reviewer_role: reviewer
+analyzers: ["c3_backend"]
+
+for_each:
+  source: output/specs/02_c2/spec.yaml
+  items_key: containers
+  id_key: id
+  include:
+    type: ["Backend"]
+
+inputs:
+  - path: output/specs/02_c2/spec.yaml
+    purpose: "前工程（C2）の全体コンテナ構成・永続化方針・c3_handoff"
+  - path: output/specs/03_c3/database/*/spec.yaml
+    purpose: "確定済みのデータベース論理設計（ID採番・日時・削除・初期化方針との整合用）"
+    optional: true
+  - path: input/req.yaml
+    purpose: "原本の要件定義（機能要件・ファイルサイズ制約・スコープ外の根拠）"
+  - path: output/specs/03_c3/data_models/spec.yaml
+    purpose: "確定済みのドメインモデル名・DTO・generated_by（責務割り当ての基準）"
+    optional: true
+  - path: config/allowed_libraries.yaml
+    purpose: "使用を許可された外部ライブラリ一覧（design_decisions や技術選定はこれと Python 標準ライブラリの範囲に収めること）"
+
+outputs:
+  yaml: output/specs/03_c3/backend/{item_slug}/spec.yaml
+  diagram: output/specs/03_c3/backend/{item_slug}/diagram.md
+
+instruction: |
+  入力一覧（input_files）に含まれる全ファイルを読み込み、対象バックエンドコンテナ（{item_id}：target://{item_slug}）内部の C4モデル Level 3（Component）仕様を作成してください。
+
+  守るべきルール:
+  - 内部コンポーネント設計の対象は「{item_id}」のみに限定すること。他コンテナ（DB・Frontend 等）やアクターは外部との接続先としてのみ参照すること。
+  - 入力に Database の C3 仕様が含まれる場合、そこで決定された ID採番責任・日時生成責任・削除方針・DB初期化方針と矛盾しないよう、各コンポーネントの責務へ明確に割り当てること。
+  - 単一責任の原則および 1ファイル300行以内の制約を意識し、ルーター/プレゼンテーション、サービス/ドメインロジック、リポジトリ/データアクセス、設定・DB接続管理、共通例外処理等の適切な粒度に分割すること。
+  - C2 の c3_handoff.decisions_required に挙げられた意思決定事項をすべて解消し、design_decisions に結論と根拠を記録すること。
+  - 以下の C3.5 / L4 の詳細は書かないこと：
+    - 具体的なソースコード実装、関数ボディ、厳密なメソッド引数一覧
+    - SQL の CREATE TABLE 文や詳細なカラム型定義、厳密なエンドポイントURL・JSONフィールド仕様
+  - Mermaid 図（graph TD）では、`subgraph {item_id}["コンテナ名"] ... end` で対象コンテナ境界を囲み、内部コンポーネント間の依存と、外側のアクター／他コンテナとの接続線を描画すること。
+  - c3_5_handoff.decisions_required には C3 で解決済みの事項を転記せず、次工程 C3.5 で新たに確定すべき事項（APIエンドポイントURL/HTTPメソッド/ステータスコード、リクエスト・レスポンスJSONスキーマ、エラーレスポンス形式、コンポーネント間I/F契約、テスト契約等）のみを書くこと。
+  - コンポーネント名（`components[].name`）は「〜機能」「〜処理」「〜管理」「〜操作」「〜制御」「〜実行」といったプロセス名・動詞的表現を使わず、責務の主体を表す**オブジェクト名（名詞）**にすること（良い例: `メモルーター`, `メモサービス`, `メモリポジトリ`, `SQLite接続マネージャ`, `グローバル例外ハンドラ`）。
+  - 技術選定（`design_decisions` を含む）は Python 標準ライブラリおよび `config/allowed_libraries.yaml` に許可されたライブラリのみに限定し、未許可ライブラリ（SQLAlchemy 等）を採用しないこと。
+  - 下流工程は `dependencies` と `external_interactions` のグラフのみを辿って参照仕様を自動抽出するため、コンポーネント間の呼び出し関係は漏れなく `dependencies` に記載し、外部アクター（`ACT_*`）や DB コンテナ（`CNT_*`）と直接やり取りするコンポーネント（リポジトリや DB 接続マネージャ等）は必ず `external_interactions` に `external_ref` を明記すること。
+  - ID 採番・日時生成・存在確認（404 判定）・物理削除・DDL 初期化の責務は、いずれか 1 つのコンポーネントへ明確に割り当て、DB C3 方針と矛盾させないこと。
+
+template: |
+  level: "C3"
+  container_type: "Backend"
+  container_ref: "{item_id}"
+  container_name: ""
+  components:
+    - id: "CMP_01"
+      name: ""
+      responsibility: ""
+      provided_capabilities:
+        - ""
+  dependencies:
+    - from: "CMP_01"
+      to: "CMP_02"
+      description: ""
+  external_interactions:
+    - component_id: "CMP_01"
+      external_ref: ""
+      direction: ""
+      description: ""
+  design_decisions:
+    - topic: ""
+      decision: ""
+      rationale: ""
+  c3_5_handoff:
+    design_focus: ""
+    relevant_constraints:
+      - ""
+    decisions_required:
+      - ""
+    c3_5_done_criteria:
+      - ""
+
+review_criteria:
+  - 設計対象が {item_id} の内部コンポーネントに限定されており、他コンテナの内部設計が混入していないこと
+  - Database の C3 仕様（入力に含まれる場合）の ID・日時・削除・初期化方針、および C2 の c3_handoff.decisions_required と整合していること
+  - 単一責任の原則および 1ファイル300行以内の制約を意識し、ルーター、サービス、リポジトリ、DB接続マネージャ、例外ハンドラ等の適切な粒度に分割すること。
+  - ソースコード実装、SQL DDL、具体的なAPIエンドポイントURL・JSONスキーマなど C3.5 / L4 の細部が混入しておらず、out_of_scope の機能も含まれないこと
+  - Mermaid（graph TD）が `subgraph` で対象コンテナを囲んでおり、ノードと依存線が YAML の内容と一致していること
+  - c3_5_handoff.decisions_required に C3 で決定済みの事項が重複転記されておらず、C3.5 で新たに確定すべき契約事項のみが記載されていること
+  - すべてのコンポーネント名がプロセス名（「〜機能」「〜処理」「〜管理」等）ではなくオブジェクト名（名詞）になっていること
+  - design_decisions に config/allowed_libraries.yaml で許可されていないライブラリ（SQLAlchemy 等）が混入していないこと
+  - コンポーネント間の依存（dependencies）およびアクター・DB コンテナとの接続（external_interactions）に漏れ・矛盾がなく、各コンポーネントの責務境界が独立していること
