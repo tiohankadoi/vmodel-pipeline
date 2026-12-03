@@ -1,6 +1,6 @@
 # C4 / V-Model Local-LLM Pipeline
 
-要件定義ファイル（`input/req.yaml`）を起点に、ローカル LLM（Ollama）と決定論的な機械検証・レビューを組み合わせて、**上流設計（C4 モデル）からテスト・本実装・Docker 起動可能なアプリケーションまでを一気通貫で自動生成するパイプライン**です。
+要件定義ファイル（`input/req.yaml`）を起点に、ローカル LLM（Ollama）と決定論的な機械検証・レビューを組み合わせて、**上流設計（C4 モデル）からテスト・本実装・Docker 起動可能なアプリケーションまでを工程に沿って順次自動生成するパイプライン**です。あわせて、確定した YAML 仕様書（SSOT）から LLM を介さず人間向けの章別 Markdown ドキュメントを自動生成する仕組みも備えています。
 
 ## 設計思想
 
@@ -10,6 +10,7 @@
 - **決定論的ゲートによる差し戻し:** 各ステージで「生成 → 機械検証（YAML スキーマ / Ruff / mypy / AST 検査 / pytest）→ レビュー」のループを回し、基準を満たすまで次工程へ進みません。
 - **コンテキストスライスとルール分離:** 各モジュール・役割に必要な仕様と実装規約（`config/impl_rules.yaml`、`config/linters.yaml`、`config/allowed_libraries.yaml`）だけを動的にスライス注入し、推論ノイズとトークン消費を抑えます。
 - **隔離サンドボックス実行:** Docker Sandbox（`vmodel-sbx`）内の隔離環境（`/tmp/venv`）でコード検証とテストを実行し、外部ネットワークはホスト側 Ollama（`localhost:11434`）のみ許可します。
+- **決定論的ドキュメント生成:** `input/req.yaml` と `output/specs/` を単一情報源（SSOT）とし、LLM を使わずに章別 Markdown（`INDEX.md`・C1/C2・C3/動的シーケンス図・C4 コンテナ詳細・テスト計画/トレーサビリティ）をオフライン隔離コンテナ（`--network none`・`--rm`）で生成します。
 
 ---
 
@@ -26,6 +27,10 @@ flowchart TD
     TEST --> IMPL[06_impl_code: 依存順の本実装]
     IMPL --> VERIFY[07_verify: 最終検証]
     VERIFY --> DIST[output/dist/: Docker Compose 起動可能な成果物]
+    REQ -.-> DOCGEN[doc_gen / gen_docs.bat]
+    C4M -.-> DOCGEN
+    TEST -.-> DOCGEN
+    DOCGEN --> DOCS[output/docs/: 章別 Markdown 設計書]
 ```
 
 各生成ステージの内部ループ：
@@ -59,13 +64,20 @@ flowchart TD
 │   ├── test_verifier.py    # AST 検査・Valid Red 検証
 │   ├── run_in_sbx.sh       # サンドボックス内実行スクリプト
 │   └── pyproject.toml      # パイプライン実行依存パッケージ
-├── run.bat                 # 対話式ランチャー（同期・実行・成果物回収）
+├── doc_gen/                # YAML 仕様書 -> Markdown 決定論的生成パッケージ
+│   ├── Dockerfile          # 変換実行用コンテナ定義（PyYAML）
+│   ├── cli.py              # CLI エントリーポイント
+│   ├── loader.py           # 仕様書・ステータス・図の読み取り専用ローダ
+│   └── renderers/          # 章別 Markdown / Mermaid レンダラ群
+├── run.bat                 # 対話式ランチャー（同期・実行・成果物回収・任意で doc 生成）
+├── gen_docs.bat            # ドキュメント単独生成ランチャー（使い捨てコンテナ実行）
 ├── sync.bat                # サンドボックス同期スクリプト
 ├── clean.bat               # クリーンアップスクリプト
 ├── .env.example            # 環境変数テンプレート
 └── output/                 # 実行生成物・ログ（.gitignore 対象）
     ├── specs/              # C1〜C4 仕様書・ステータス・試行ログ
     ├── dist/               # 生成されたアプリ本体・テスト・docker-compose.yml
+    ├── docs/               # 生成された章別 Markdown 設計書（INDEX.md 起点）
     └── logs/               # pipeline_run.log / runtime_error.log
 ```
 
@@ -111,7 +123,7 @@ copy .env.example .env
 run.bat
 ```
 
-起動すると実行モードの選択メニューが表示されます。
+起動すると実行モードの選択メニューが表示されます。パイプライン正常完了後に続けてドキュメントを生成するか（`[y/N]`、または `run.bat --docs` で指定）も選択できます。
 
 | 番号 | モード | 用途・挙動 |
 | :--- | :--- | :--- |
@@ -124,16 +136,26 @@ run.bat
 > **仕様書差し替え・比較検証のヒント:**
 > 確定した `output/specs` を別ディレクトリ（例: `snapshots/`）へ退避しておき、`output/` へ戻してモード `[4]` や `[5]` を実行することで、上流仕様を固定したままプロンプトや検証ルール変更の効果を比較できます。
 
-### 4. 生成されたアプリケーションの起動確認
+### 4. 設計ドキュメント（Markdown）の生成
+
+既存の `input/req.yaml` と `output/specs/` からドキュメントだけを単独生成・再生成したい場合は `gen_docs.bat` を実行します。
+
+```bat
+gen_docs.bat
+```
+
+使い捨てコンテナ（`--rm`・`--network none`）で `output/docs/` に章別 Markdown が出力されるため、VS Code で `output/docs/INDEX.md` を開いて確認できます。
+
+### 5. 生成されたアプリケーションの起動確認
 
 全ステージ完了後、回収された `output/dist/<project_name>` で Docker Compose を起動します。
 
 ```bat
-cd output\dist\<project_name>
+cd output/dist/<project_name>
 docker compose up --build
 ```
 
-終了・片付け時は以下を実行します。
+終了時は以下を実行します。
 
 ```bat
 docker compose down -v
@@ -150,7 +172,6 @@ docker compose down -v
 
 ## 今後の課題・拡張予定
 
-- **YAML 仕様書からの人間向けドキュメント自動生成:** 確定した C1〜C4 の `spec.yaml` および `diagram.md` を単一情報源（SSOT）とし、LLM を介さず決定論的に統合設計書（Markdown / HTML）や要件トレーサビリティマトリクスを生成する仕組みの追加
 - **思考トークンの冗長化抑制と実行時間の短縮:** 清書フォールバックの発生率低減および全体所要時間の最適化
 - **DAG 化による並列実行:** 依存関係グラフに基づく独立モジュールの並列生成・検証
 - **フロントエンドコンテナ対応:** TypeScript（Vue / React）コンテナ生成および Linter 検証への拡張
